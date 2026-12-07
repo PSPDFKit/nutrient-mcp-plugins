@@ -8,7 +8,7 @@
       "name": "nutrient",
       "source": {
         "source": "local",
-        "path": "./plugins/nutrient"
+        "path": "./plugins/nutrient-openai"
       },
       "policy": {
         "installation": "AVAILABLE",

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Checks the Nutrient Claude plugin without network access.
+"""Checks the Nutrient plugin for Claude (plugins/nutrient) and OpenAI (plugins/nutrient-openai) without network access.
 
 Run from the repository root: python3 ci/check.py
 - Claude's and OpenAI's marketplace entries and manifests agree, and meet each directory's README, license and
   listing requirements.
+- plugins/nutrient holds only Claude's files, of the types Anthropic's directory accepts, and plugins/nutrient-openai
+  has the same skills, README and license.
 - The bundled connector is the production Hosted MCP service over HTTP.
 - The skill's frontmatter follows the Agent Skills format.
 - Every identifier the skill puts in a code span is a tool, an input or output field, or an error code the service
@@ -18,6 +20,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugins" / "nutrient"
+OPENAI = ROOT / "plugins" / "nutrient-openai"
 SERVICE = "https://mcp.nutrient.io/mcp"
 # Error codes Hosted MCP returns (hosted-mcp/src/Nutrient.Mcp/DwsClient.cs and ToolResults.cs); they aren't schema fields.
 ERROR_CODES = {"outcome_unknown", "idempotency_conflict"}
@@ -78,13 +81,34 @@ for folder in (ROOT, PLUGIN):
     check(readme.exists() and words(readme.read_text()) >= 40, f"{readme.relative_to(ROOT)} has at least 40 words of prose")
     check((folder / "LICENSE").exists(), f"{(folder / 'LICENSE').relative_to(ROOT)} exists")
 
-# OpenAI (ChatGPT and Codex): .codex-plugin/plugin.json shares skills/ with Claude's manifest, and has its own MCP file,
-# because Codex needs a field that Anthropic's directory refuses in .mcp.json (see the connector checks below).
-codex = load(PLUGIN / ".codex-plugin" / "plugin.json")
+# Anthropic's directory scans every file in plugins/nutrient and, from an organization it hasn't Verified, refuses any
+# file outside its list: only Markdown, text, JSON, YAML and images, nothing that starts with #!, and no CLAUDE.md,
+# CLAUDE.local.md or AGENTS.md. The refusal blocks the release, so the folder keeps only what Claude reads.
+OS_FILES = {".DS_Store", "Thumbs.db"}
+CLAUDE_ENTRIES = {".claude-plugin", ".mcp.json", "skills", "README.md", "LICENSE"}
+ALLOWED_SUFFIXES = {".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
+claude_files = sorted(path.relative_to(PLUGIN) for path in PLUGIN.rglob("*") if path.is_file() and path.name not in OS_FILES)
+other = sorted({path.parts[0] for path in claude_files} - CLAUDE_ENTRIES)
+check(not other, f"plugins/nutrient holds only Claude's files; move to plugins/nutrient-openai: {', '.join(other)}")
+refused = [path.as_posix() for path in claude_files
+           if not (path.suffix.lower() in ALLOWED_SUFFIXES or path.as_posix() == "LICENSE")
+           or path.name.lower() in {"claude.md", "claude.local.md", "agents.md"}
+           or (PLUGIN / path).read_bytes().startswith(b"#!")]
+check(not refused, f"plugins/nutrient has only files Anthropic's directory accepts; refused: {', '.join(refused)}")
+
+# OpenAI (ChatGPT and Codex) reads plugins/nutrient-openai: its own manifest, connector and icon, and copies of Claude's
+# skills, README and license, since each host installs one folder.
+SHARED = {"skills", "README.md", "LICENSE"}
+shared = [path for path in claude_files if path.parts[0] in SHARED]
+openai_shared = sorted(path.relative_to(OPENAI) for path in OPENAI.rglob("*")
+                       if path.is_file() and path.name not in OS_FILES and path.relative_to(OPENAI).parts[0] in SHARED)
+check(shared == openai_shared and all((PLUGIN / path).read_bytes() == (OPENAI / path).read_bytes() for path in shared),
+      "plugins/nutrient-openai has the same skills/, README.md and LICENSE as plugins/nutrient; copy them over (see AGENTS.md)")
+codex = load(OPENAI / ".codex-plugin" / "plugin.json")
 check(codex.get("name") == manifest.get("name") and codex.get("version") == manifest.get("version"),
       ".codex-plugin/plugin.json has the same name and version as .claude-plugin/plugin.json")
-check(codex.get("mcpServers") == "./.codex-plugin/mcp.json" and codex.get("skills") == "./skills/",
-      ".codex-plugin/plugin.json uses its own .codex-plugin/mcp.json and the shared skills/")
+check(codex.get("mcpServers") == "./.mcp.json" and codex.get("skills") == "./skills/",
+      ".codex-plugin/plugin.json uses its folder's .mcp.json and skills/")
 interface = codex.get("interface", {})
 # OpenAI's submission limits (developers.openai.com/plugins/deploy/submission).
 limit(codex.get("name"), 64, ".codex-plugin/plugin.json name")
@@ -100,13 +124,19 @@ check(len(prompts) <= 3 and all(isinstance(p, str) and 0 < len(p) <= 128 for p i
       ".codex-plugin/plugin.json interface defaultPrompt has at most 3 prompts of at most 128 characters")
 check(len(capabilities) <= 20 and all(isinstance(c, str) and 0 < len(c) <= 120 for c in capabilities),
       ".codex-plugin/plugin.json interface capabilities has at most 20 entries of at most 120 characters")
-for field in ("logo", "composerIcon"):
-    image = (PLUGIN / interface.get(field, "missing")).resolve()
-    data = image.read_bytes() if image.is_relative_to(PLUGIN) and image.is_file() else b""
+def square_png(folder, relative):
+    image = (folder / relative).resolve()
+    data = image.read_bytes() if image.is_relative_to(folder) and image.is_file() else b""
     # A complete PNG: signature, then IHDR's width and height, ending with the IEND chunk.
     size = struct.unpack(">II", data[16:24]) if data[:8] == b"\x89PNG\r\n\x1a\n" and data.endswith(b"IEND\xaeB`\x82") else None
-    check(size is not None and size[0] == size[1] and size[0] >= 48,
+    return size is not None and size[0] == size[1] and size[0] >= 48
+
+
+for field in ("logo", "composerIcon"):
+    check(square_png(OPENAI, interface.get(field, "missing")),
           f".codex-plugin/plugin.json {field} is a complete square PNG of at least 48 pixels inside the plugin")
+# Anthropic's directory takes the listing icon from .claude-plugin/icon.png.
+check(square_png(PLUGIN, ".claude-plugin/icon.png"), "plugins/nutrient/.claude-plugin/icon.png is a complete square PNG of at least 48 pixels")
 # OpenAI's review metadata: exactly five positive and three negative cases for the initial MCP review, no credentials.
 openai = codex.get("extensions", {}).get("com.openai", {})
 review = openai.get("review", {})
@@ -126,15 +156,15 @@ check("demo_recording_url" not in review or str(review["demo_recording_url"]).st
       ".codex-plugin/plugin.json review.demo_recording_url is an https URL")
 openai_marketplace = load(ROOT / ".agents" / "plugins" / "marketplace.json")
 openai_entries = [entry for entry in openai_marketplace.get("plugins", []) if entry.get("name") == codex.get("name")]
-check(len(openai_entries) == 1 and (ROOT / openai_entries[0].get("source", {}).get("path", "")).resolve() == PLUGIN,
-      ".agents/plugins/marketplace.json lists the plugin once, at plugins/nutrient")
+check(len(openai_entries) == 1 and (ROOT / openai_entries[0].get("source", {}).get("path", "")).resolve() == OPENAI,
+      ".agents/plugins/marketplace.json lists the plugin once, at plugins/nutrient-openai")
 check(len(openai_entries) == 1 and openai_entries[0].get("policy", {}).get("installation") in ("AVAILABLE", "INSTALLED_BY_DEFAULT", "NOT_AVAILABLE"),
       ".agents/plugins/marketplace.json gives the plugin a valid installation policy")
 
-for mcp_file in (".mcp.json", ".codex-plugin/mcp.json"):
-    servers = load(PLUGIN / mcp_file).get("mcpServers", {})
+for folder in (PLUGIN, OPENAI):
+    servers = load(folder / ".mcp.json").get("mcpServers", {})
     check(list(servers) == ["nutrient"] and servers["nutrient"].get("type") == "http" and servers["nutrient"].get("url") == SERVICE,
-          f"{mcp_file} declares one server, nutrient, at {SERVICE} over HTTP (OpenAI connects one server per plugin)")
+          f"{(folder / '.mcp.json').relative_to(ROOT)} declares one server, nutrient, at {SERVICE} over HTTP (OpenAI connects one server per plugin)")
 # Anthropic's directory refuses any other field on a remote server in Claude's .mcp.json from an organization it hasn't
 # Verified, and the refusal blocks the release. These are the fields its policy check lists.
 claude_server = load(PLUGIN / ".mcp.json").get("mcpServers", {}).get("nutrient", {})
@@ -142,11 +172,11 @@ oauth = claude_server.get("oauth", {})
 check(isinstance(oauth, dict), ".mcp.json oauth is an object")
 extra = set(claude_server) - {"type", "url", "headers", "timeout", "alwaysLoad", "oauth", "name", "title", "displayName", "description"}
 extra |= {f"oauth.{key}" for key in (oauth if isinstance(oauth, dict) else {})} - {"oauth.clientId", "oauth.callbackPort", "oauth.authServerMetadataUrl", "oauth.scopes"}
-check(not extra, f".mcp.json has only fields Anthropic's directory accepts; remove: {', '.join(sorted(extra))}")
+check(not extra, f"plugins/nutrient/.mcp.json has only fields Anthropic's directory accepts; remove: {', '.join(sorted(extra))}")
 # Without scopes, Codex asks for every scope the authorization server lists, and the service can't use that grant.
 # Codex reads them only at the top of the server entry, not under oauth.
-check(load(PLUGIN / ".codex-plugin" / "mcp.json").get("mcpServers", {}).get("nutrient", {}).get("scopes") == ["mcp:invoke", "offline_access"],
-      ".codex-plugin/mcp.json requests the service's own scopes, mcp:invoke and offline_access")
+check(load(OPENAI / ".mcp.json").get("mcpServers", {}).get("nutrient", {}).get("scopes") == ["mcp:invoke", "offline_access"],
+      "plugins/nutrient-openai/.mcp.json requests the service's own scopes, mcp:invoke and offline_access")
 
 skills = sorted((PLUGIN / "skills").glob("*/SKILL.md"))
 check(len(skills) > 0, "the plugin has at least one skill")
