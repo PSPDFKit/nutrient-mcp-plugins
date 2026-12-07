@@ -18,9 +18,10 @@ On Team and Enterprise plans, an Owner can roll the plugin out to the whole orga
 
 ## Contents
 
-- [`plugins/nutrient`](plugins/nutrient): the plugin, with its [README](plugins/nutrient/README.md), which says what it
-  sends to Nutrient. Claude reads `.claude-plugin/plugin.json` and `.mcp.json`, and OpenAI reads
-  `.codex-plugin/plugin.json` and `.codex-plugin/mcp.json`; both connect to the same service and use the same skill.
+- [`plugins/nutrient`](plugins/nutrient): the plugin for Claude, with its [README](plugins/nutrient/README.md), which
+  says what it sends to Nutrient.
+- [`plugins/nutrient-openai`](plugins/nutrient-openai): the same plugin for ChatGPT and Codex, with OpenAI's manifest
+  and a copy of the skill. Both connect to the same service.
 - [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) and
   [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json): list the plugin, so this repository works as a
   marketplace for Claude and for Codex

@@ -1,7 +1,7 @@
-"""Builds the ZIP that OpenAI's plugin dashboard takes for plugins/nutrient.
+"""Builds the ZIP that OpenAI's plugin dashboard takes for plugins/nutrient-openai.
 
-The archive holds the plugin folder without Claude's manifest, so OpenAI reads only .codex-plugin/plugin.json, and
-has fixed timestamps and order, so the same commit always produces the same bytes. ci/check.py runs first.
+The archive holds the OpenAI plugin folder, with fixed timestamps and order, so the same commit always produces the same
+bytes. ci/check.py runs first.
 
 Usage: python3 ci/package_openai.py  ->  dist/nutrient-openai-<version>.zip
 """
@@ -14,9 +14,9 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PLUGIN = ROOT / "plugins" / "nutrient"
-# Claude's manifest, and files an editor or OS leaves behind.
-EXCLUDED_DIRECTORIES = {".claude-plugin", "__pycache__"}
+PLUGIN = ROOT / "plugins" / "nutrient-openai"
+# Files an editor or OS leaves behind.
+EXCLUDED_DIRECTORIES = {"__pycache__"}
 EXCLUDED_FILES = {".DS_Store", "Thumbs.db"}
 
 subprocess.run([sys.executable, str(ROOT / "ci" / "check.py")], check=True)
@@ -28,7 +28,7 @@ files = sorted(
     and not EXCLUDED_DIRECTORIES & set(path.relative_to(PLUGIN).parts[:-1])
 )
 names = [path.relative_to(PLUGIN).as_posix() for path in files]
-for required in (".codex-plugin/plugin.json", ".codex-plugin/mcp.json"):
+for required in (".codex-plugin/plugin.json", ".mcp.json"):
     if required not in names:
         sys.exit(f"FAIL the package has no {required}")
 
