@@ -32,6 +32,11 @@ hasn't Verified (Nutrient isn't, and there's no way to apply), refuses the relea
 Markdown, text, JSON, YAML and images, nothing that starts with `#!`, and no `CLAUDE.md`, `CLAUDE.local.md` or
 `AGENTS.md`. Anything only OpenAI reads goes in `plugins/nutrient-openai`. `ci/check.py` checks it.
 
+Never tell Claude to run shell text that a server returns, such as the `command` in a tool's `document_request`: the
+directory refuses it ("Runs script text returned by a server"). Write the command in the skill instead, so the server
+fills in only an address or a token, each in single quotes, and the user names each file it sends. `ci/check.py` fails
+on "as returned" or "exactly as given" in a skill.
+
 Keep `scopes` in `plugins/nutrient-openai/.mcp.json`, at the top of the server entry. Without it, Codex asks for every
 scope the authorization server lists instead of the service's own, and the service can't exchange that grant, so every
 tool call fails. Codex doesn't read `oauth.scopes`. Keep it out of `plugins/nutrient/.mcp.json`: Anthropic's directory

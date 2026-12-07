@@ -196,6 +196,10 @@ for skill_file in skills:
     front = re.match(r"^---\nname: ([a-z0-9-]{1,64})\ndescription: ([^\n]{1,1024})\n---\n", skill)
     check(front is not None and front.group(1) == folder,
           f"{folder}: frontmatter names the skill after its folder and has a one-line description of at most 1024 characters")
+    # Anthropic's directory refuses a skill that tells Claude to run shell text a server returns; a command the skill
+    # writes out, with only an address or a token from the server in single quotes, is allowed.
+    check(not re.search(r"as\s+returned|exactly\s+as\s+given|run\s+(it|the\s+returned\s+command)\s+as\s+is", skill, flags=re.I),
+          f"{folder}: never tells Claude to run a command a server returns; write the command in the skill")
     # Digits and capitals too, so a misspelt content_base64 or schemaValid fails.
     named = sorted({span for span in re.findall(r"`([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*)`", skill)} - NOT_IDENTIFIERS)
     unknown = [name for name in named if not all(part in known for part in name.split(".")) and name not in ERROR_CODES]

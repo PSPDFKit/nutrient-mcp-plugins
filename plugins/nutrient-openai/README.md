@@ -28,14 +28,14 @@ Owner on Team and Enterprise plans); otherwise Claude asks you to drop the file 
 
 ## Data
 
-The plugin sends the documents you ask the assistant to process, and the instructions for each run, to your Nutrient
-DWS account through `mcp.nutrient.io`; it sends them nowhere else. To send a file from your computer, or one attached
-to the chat, the assistant runs a short-lived curl command that the connector returns: it uploads only the files you
-named to `mcp.nutrient.io` and expires within five minutes. Uploaded files are kept for 24 hours. DWS keeps each run for
-your plan's retention period, and each run uses your DWS credits. Opening a document in the Nutrient panel's full-screen
-review stores a copy in DWS Viewer, which stays until you delete it and counts toward your plan's document limit.
-Summaries and questions about a document stay with the assistant's own reading unless you ask for one of these
-operations.
+The plugin sends the documents you ask the assistant to process, and the instructions for each run, to your Nutrient DWS
+account through `mcp.nutrient.io`; it sends them nowhere else. To send a file from your computer, or one attached to the
+chat, the assistant runs the curl upload command written in the plugin's skill, with the address and a token from the
+connector: it uploads only the files you named to `mcp.nutrient.io`, and the token expires within five minutes. Uploaded
+files are kept for 24 hours. DWS keeps each run for your plan's retention period, and each run uses your DWS credits.
+Opening a document in the Nutrient panel's full-screen review stores a copy in DWS Viewer, which stays until you delete
+it and counts toward your plan's document limit. Summaries and questions about a document stay with the assistant's own
+reading unless you ask for one of these operations.
 
 Privacy policy: https://www.nutrient.io/legal/privacy/
 
