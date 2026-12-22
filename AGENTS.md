@@ -1,6 +1,7 @@
 # Nutrient MCP plugins: agent guidance
 
-This repository publishes one plugin, `nutrient`, to Claude and to OpenAI (ChatGPT and Codex), from one folder for each.
+This repository publishes one plugin to Claude, as `nutrient`, and to OpenAI (ChatGPT and Codex), as `platform`, from
+one folder for each.
 Claude reads `plugins/nutrient`: `.claude-plugin/plugin.json` and `icon.png`, `.mcp.json`, `skills/`, the README and
 the license.
 OpenAI reads `plugins/nutrient-openai`: `.codex-plugin/plugin.json`, its own `.mcp.json`, the icon in `assets/`, and
@@ -23,9 +24,11 @@ OpenAI's directory takes a ZIP of `plugins/nutrient-openai`, uploaded for each r
    and the Claude marketplace entry, together.
 4. Run `python3 ci/check.py` and `claude plugin validate ./plugins/nutrient` before opening a pull request. To try the
    OpenAI side without touching your Codex setup, run `codex plugin marketplace add .` and
-   `codex plugin add nutrient@nutrient` with `CODEX_HOME` set to an empty folder.
+   `codex plugin add platform@nutrient` with `CODEX_HOME` set to an empty folder.
 
-Never change `name` in `plugin.json`: it is the plugin's permanent identity.
+Never change `name` in either `plugin.json`: it is the plugin's permanent identity in its host's directory. Claude's is
+`nutrient`. OpenAI's is `platform`, its own since 1.0.6: the first draft, under `nutrient`, got stuck in OpenAI's
+dashboard, and a ZIP with a new `name` makes a new draft. `ci/check.py` checks both.
 
 Keep `plugins/nutrient` to Claude's own files. Anthropic's directory scans every file in it and, from an organization it
 hasn't Verified (Nutrient isn't, and there's no way to apply), refuses the release for any file outside its list: only
@@ -37,12 +40,15 @@ directory refuses it ("Runs script text returned by a server"). Write the comman
 fills in only an address or a token, each in single quotes, and the user names each file it sends. `ci/check.py` fails
 on "as returned" or "exactly as given" in a skill.
 
-Keep `scopes` in `plugins/nutrient-openai/.mcp.json`, at the top of the server entry. Without it, Codex asks for every
-scope the authorization server lists instead of the service's own, and the service can't exchange that grant, so every
-tool call fails. Codex doesn't read `oauth.scopes`. Keep it out of `plugins/nutrient/.mcp.json`: Anthropic's directory
-refuses fields outside its list there too, and a remote server may have only `type`, `url`, `headers`, `timeout`,
-`alwaysLoad`, `oauth` and text fields. Claude Code asks for the same pair, taken from the service's sign-in
-challenge, and ChatGPT for the scopes the service advertises. `ci/check.py` checks both files.
+Put OpenAI's sign-in settings in `plugins/nutrient-openai/.mcp.json`, under `extensions["com.openai"].auth` on the server
+entry: OAuth with dynamic client registration at `https://api.nutrient.io`, and `baseScopes` `mcp:invoke` and
+`offline_access`. The authorization server adds `product:all` to that grant, so every tool is listed. OpenAI asked for no
+`scopes` at the top of the server entry. Codex reads neither field: since 0.179 it asks for the scopes in the service's
+protected-resource metadata, which the service accepts (older Codex asked for every scope the authorization server
+lists, and the service couldn't exchange that grant). Claude Code asks for `mcp:invoke offline_access`, taken from the
+service's sign-in challenge. Keep all of this out of `plugins/nutrient/.mcp.json`: Anthropic's directory refuses fields
+outside its list there too, and a remote server may have only `type`, `url`, `headers`, `timeout`, `alwaysLoad`,
+`oauth` and text fields. `ci/check.py` checks both files.
 
 ## Refreshing the tool snapshot
 

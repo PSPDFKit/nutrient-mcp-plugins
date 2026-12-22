@@ -12,7 +12,7 @@ Nutrient, even when the file is attached to the chat.
   `https://github.com/PSPDFKit/nutrient-mcp-plugins`. Then add the Nutrient plugin and connect its connector from
   the plugin's Connectors tab with your Nutrient account.
 - **Codex**: `codex plugin marketplace add PSPDFKit/nutrient-mcp-plugins`, then
-  `codex plugin add nutrient@nutrient`, and sign in with your Nutrient account when Codex asks.
+  `codex plugin add platform@nutrient`, and sign in with your Nutrient account when Codex asks.
 
 On Team and Enterprise plans, an Owner can roll the plugin out to the whole organization.
 

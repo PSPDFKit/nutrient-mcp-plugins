@@ -3,10 +3,18 @@
     "nutrient": {
       "type": "http",
       "url": "https://mcp.nutrient.io/mcp",
-      "scopes": [
-        "mcp:invoke",
-        "offline_access"
-      ]
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://api.nutrient.io/oauth/authorize",
+            "tokenUrl": "https://api.nutrient.io/oauth/token",
+            "registrationUrl": "https://api.nutrient.io/oauth/register",
+            "client": { "mode": "dcr" },
+            "baseScopes": ["mcp:invoke", "offline_access"]
+          }
+        }
+      }
     }
   }
 }

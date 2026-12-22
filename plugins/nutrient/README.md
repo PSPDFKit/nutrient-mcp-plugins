@@ -15,7 +15,7 @@ through Nutrient even when the file is attached to the chat.
    - In Claude Code, install it with `/plugin install nutrient --marketplace PSPDFKit/nutrient-mcp-plugins`, then
      run `/mcp`, choose `plugin:nutrient:nutrient` and sign in.
    - In Codex, install it with `codex plugin marketplace add PSPDFKit/nutrient-mcp-plugins` and
-     `codex plugin add nutrient@nutrient`, sign in with `codex mcp login nutrient`, then start a new session.
+     `codex plugin add platform@nutrient`, sign in with `codex mcp login nutrient`, then start a new session.
 2. Attach a PDF, Office document or image, point to a file on disk or an HTTPS link, and ask to parse it, convert it to
    Markdown, extract fields or tables, or classify it.
 3. The assistant sends the file to your Nutrient account and returns the result: Markdown with layout, structured fields

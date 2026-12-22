@@ -22,6 +22,18 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugins" / "nutrient"
 OPENAI = ROOT / "plugins" / "nutrient-openai"
 SERVICE = "https://mcp.nutrient.io/mcp"
+# Each plugin's permanent identity in its host's directory. OpenAI's is its own: the draft under "nutrient" was stuck.
+CLAUDE_NAME, OPENAI_NAME = "nutrient", "platform"
+# The sign-in settings OpenAI reads from the server entry in plugins/nutrient-openai/.mcp.json. The authorization server
+# supports dynamic client registration, and adds product:all to a grant of mcp:invoke without a product scope.
+OPENAI_AUTH = {
+    "type": "oauth",
+    "authorizationUrl": "https://api.nutrient.io/oauth/authorize",
+    "tokenUrl": "https://api.nutrient.io/oauth/token",
+    "registrationUrl": "https://api.nutrient.io/oauth/register",
+    "client": {"mode": "dcr"},
+    "baseScopes": ["mcp:invoke", "offline_access"],
+}
 # Error codes Hosted MCP returns (hosted-mcp/src/Nutrient.Mcp/DwsClient.cs and ToolResults.cs); they aren't schema fields.
 ERROR_CODES = {"outcome_unknown", "idempotency_conflict"}
 # Code spans that aren't identifiers.
@@ -72,7 +84,7 @@ if entries:
     check((ROOT / entry.get("source", "")).resolve() == PLUGIN, "the marketplace entry's source is plugins/nutrient")
     check(entry.get("version") == manifest.get("version"), "the marketplace entry's version matches plugin.json")
 
-check(manifest.get("name") == "nutrient", "plugin.json name is nutrient, the plugin's permanent identity")
+check(manifest.get("name") == CLAUDE_NAME, f"plugin.json name is {CLAUDE_NAME}, the plugin's permanent identity")
 check(re.fullmatch(r"\d+\.\d+\.\d+", manifest.get("version", "")) is not None, "plugin.json version is MAJOR.MINOR.PATCH")
 for field in ("displayName", "description", "author", "license"):
     check(bool(manifest.get(field)), f"plugin.json has {field}")
@@ -105,8 +117,8 @@ openai_shared = sorted(path.relative_to(OPENAI) for path in OPENAI.rglob("*")
 check(shared == openai_shared and all((PLUGIN / path).read_bytes() == (OPENAI / path).read_bytes() for path in shared),
       "plugins/nutrient-openai has the same skills/, README.md and LICENSE as plugins/nutrient; copy them over (see AGENTS.md)")
 codex = load(OPENAI / ".codex-plugin" / "plugin.json")
-check(codex.get("name") == manifest.get("name") and codex.get("version") == manifest.get("version"),
-      ".codex-plugin/plugin.json has the same name and version as .claude-plugin/plugin.json")
+check(codex.get("name") == OPENAI_NAME, f".codex-plugin/plugin.json name is {OPENAI_NAME}, the plugin's permanent identity at OpenAI")
+check(codex.get("version") == manifest.get("version"), ".codex-plugin/plugin.json has the same version as .claude-plugin/plugin.json")
 check(codex.get("mcpServers") == "./.mcp.json" and codex.get("skills") == "./skills/",
       ".codex-plugin/plugin.json uses its folder's .mcp.json and skills/")
 interface = codex.get("interface", {})
@@ -173,10 +185,12 @@ check(isinstance(oauth, dict), ".mcp.json oauth is an object")
 extra = set(claude_server) - {"type", "url", "headers", "timeout", "alwaysLoad", "oauth", "name", "title", "displayName", "description"}
 extra |= {f"oauth.{key}" for key in (oauth if isinstance(oauth, dict) else {})} - {"oauth.clientId", "oauth.callbackPort", "oauth.authServerMetadataUrl", "oauth.scopes"}
 check(not extra, f"plugins/nutrient/.mcp.json has only fields Anthropic's directory accepts; remove: {', '.join(sorted(extra))}")
-# Without scopes, Codex asks for every scope the authorization server lists, and the service can't use that grant.
-# Codex reads them only at the top of the server entry, not under oauth.
-check(load(OPENAI / ".mcp.json").get("mcpServers", {}).get("nutrient", {}).get("scopes") == ["mcp:invoke", "offline_access"],
-      "plugins/nutrient-openai/.mcp.json requests the service's own scopes, mcp:invoke and offline_access")
+# OpenAI takes the sign-in settings from extensions["com.openai"].auth on the server entry, and asked for no scopes at the
+# top of it. Codex reads neither, and asks for the scopes the service advertises, which the service accepts.
+openai_server = load(OPENAI / ".mcp.json").get("mcpServers", {}).get("nutrient", {})
+check("scopes" not in openai_server, "plugins/nutrient-openai/.mcp.json has no top-level scopes; set them in extensions[\"com.openai\"].auth.baseScopes")
+check(openai_server.get("extensions", {}).get("com.openai", {}).get("auth") == OPENAI_AUTH,
+      f"plugins/nutrient-openai/.mcp.json sets extensions[\"com.openai\"].auth to {json.dumps(OPENAI_AUTH)}")
 
 skills = sorted((PLUGIN / "skills").glob("*/SKILL.md"))
 check(len(skills) > 0, "the plugin has at least one skill")
